@@ -1070,6 +1070,22 @@ func TestRunFSGitignore(t *testing.T) {
 			wantInodeCount: 7,
 		},
 		{
+			desc: "Skip_based_on_scan_root_gitignore",
+			mapFS: mapFS{
+				".":                  nil,
+				"dir1":               nil,
+				"dir2":               nil,
+				"dir2/sub":           nil,
+				".gitignore":         []byte("dir1/file1.txt"),
+				"dir1/file1.txt":     []byte("Content 1"),
+				"dir2/sub/file2.txt": []byte("Content 2"),
+			},
+			pathToExtract:  "",
+			wantPkg1:       false,
+			wantPkg2:       true,
+			wantInodeCount: 7,
+		},
+		{
 			desc: "ignore_sub_dirs",
 			mapFS: mapFS{
 				".":              nil,

@@ -64,7 +64,12 @@ func ParseDirForGitignore(fs scalibrfs.FS, dirPath string) (GitignorePattern, er
 	defer f.Close()
 	scanner := bufio.NewScanner(f)
 	ps := []gitignore.Pattern{}
-	pathTokens := strings.Split(dirPath, "/")
+	// The scan root is "." in fs.FS terms, but the paths matched against these
+	// patterns have no "." prefix, so its patterns get an empty domain.
+	var pathTokens []string
+	if dirPath != "." && dirPath != "" {
+		pathTokens = strings.Split(dirPath, "/")
+	}
 	for scanner.Scan() {
 		s := scanner.Text()
 		if !strings.HasPrefix(s, "#") && len(strings.TrimSpace(s)) > 0 {

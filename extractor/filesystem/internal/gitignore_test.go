@@ -15,7 +15,9 @@
 package internal
 
 import (
+	"strings"
 	"testing"
+	"testing/fstest"
 
 	scalibrfs "github.com/google/osv-scalibr/fs"
 	"github.com/google/osv-scalibr/testing/fakefs"
@@ -197,6 +199,48 @@ func TestGitignoreChildNegationFromSubdirScanRoot(t *testing.T) {
 			got := GitignoreMatch(patterns, tt.path, false)
 			if got != tt.wantMatch {
 				t.Errorf("GitignoreMatch(%v, %v): got %v, want %v", patterns, tt.path, got, tt.wantMatch)
+			}
+		})
+	}
+}
+
+func TestParseDirForGitignoreScanRoot(t *testing.T) {
+	fsys := fstest.MapFS{
+		".gitignore":    {Data: []byte("*.log\n/build\n")},
+		"a/.gitignore":  {Data: []byte("!keep.log\n")},
+		"app.log":       {Data: []byte("x")},
+		"a/b/debug.log": {Data: []byte("x")},
+		"a/keep.log":    {Data: []byte("x")},
+		"build/out.bin": {Data: []byte("x")},
+		"a/build/x.go":  {Data: []byte("x")},
+		"src/main.go":   {Data: []byte("x")},
+	}
+	root, err := ParseDirForGitignore(fsys, ".")
+	if err != nil {
+		t.Fatalf("ParseDirForGitignore(.): %v", err)
+	}
+	child, err := ParseDirForGitignore(fsys, "a")
+	if err != nil {
+		t.Fatalf("ParseDirForGitignore(a): %v", err)
+	}
+
+	tests := []struct {
+		path      string
+		isDir     bool
+		wantMatch bool
+	}{
+		{path: "app.log", wantMatch: true},
+		{path: "a/b/debug.log", wantMatch: true},
+		{path: "build", isDir: true, wantMatch: true},
+		{path: "a/build", isDir: true, wantMatch: false},
+		{path: "src/main.go", wantMatch: false},
+		{path: "a/keep.log", wantMatch: false},
+	}
+	for _, tt := range tests {
+		t.Run(strings.ReplaceAll(tt.path, "/", "_"), func(t *testing.T) {
+			got := GitignoreMatch([]GitignorePattern{root, child}, strings.Split(tt.path, "/"), tt.isDir)
+			if got != tt.wantMatch {
+				t.Errorf("GitignoreMatch(%q): got %v, want %v", tt.path, got, tt.wantMatch)
 			}
 		})
 	}
